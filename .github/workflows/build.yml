@@ -1,0 +1,38 @@
+name: Build ARP FILTER
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-15-intel
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+
+      - name: Build
+        run: cmake --build build --config Release -j 4
+
+      - name: Ad-hoc sign
+        run: |
+          cd build/ArpFilter_artefacts/Release
+          codesign --force --deep --sign - "VST3/ARP FILTER.vst3"
+          codesign --force --deep --sign - "AU/ARP FILTER.component"
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          cd build/ArpFilter_artefacts/Release
+          ditto -c -k --keepParent "VST3/ARP FILTER.vst3" "$GITHUB_WORKSPACE/dist/ARP_FILTER_VST3.zip"
+          ditto -c -k --keepParent "AU/ARP FILTER.component" "$GITHUB_WORKSPACE/dist/ARP_FILTER_AU.zip"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARP_FILTER_macOS
+          path: dist/*.zip
